@@ -10,6 +10,8 @@
     <AssemblyName>BaixadorXmlNFe</AssemblyName>
     <RootNamespace>BaixadorXmlNFe</RootNamespace>
     <AssemblyTitle>Baixador de XML NF-e</AssemblyTitle>
+    <!-- Na versão que depende do .NET instalado, permite rodar com .NET 9 ou superior se o 8 não existir -->
+    <RollForward>Major</RollForward>
   </PropertyGroup>
 
   <!-- Publicação: executável único, self-contained, win-x64 -->
