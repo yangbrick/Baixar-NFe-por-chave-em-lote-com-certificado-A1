@@ -1,0 +1,22 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet test -c Release
+      - run: dotnet publish src/BaixadorXmlNFe -p:PublishProfile=win-x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BaixadorXmlNFe-win-x64
+          path: publish/win-x64/BaixadorXmlNFe.exe

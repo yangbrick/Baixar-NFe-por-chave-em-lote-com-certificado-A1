@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
+    <ApplicationVisualStyles>true</ApplicationVisualStyles>
+    <AssemblyName>BaixadorXmlNFe</AssemblyName>
+    <RootNamespace>BaixadorXmlNFe</RootNamespace>
+    <AssemblyTitle>Baixador de XML NF-e</AssemblyTitle>
+  </PropertyGroup>
+
+  <!-- Publicação: executável único, self-contained, win-x64 -->
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BaixadorXmlNFe.Core\BaixadorXmlNFe.Core.csproj" />
+  </ItemGroup>
+
+</Project>
