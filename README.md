@@ -52,7 +52,17 @@ As configurações ficam em `%AppData%\BaixadorXmlNFe\config.json` e os logs em 
 - A SEFAZ não fornece o XML sem certificado. Este modo só valida e decompõe as chaves.
 - Selecione uma linha e clique em **Consultar no portal** (ou dê duplo clique): a chave é copiada para a área de transferência e o portal abre no navegador. Cole a chave e resolva o captcha manualmente (é um captcha por chave).
 
-### 4. Exportar
+### 4. Visualizar em PDF (dois cliques)
+
+Dê **dois cliques** em uma linha da grade de resultados (ou clique em **Visualizar PDF**), em qualquer modo:
+
+- Se o XML completo daquela chave estiver na pasta de destino (baixado agora ou antes), o programa gera o **DANFE** em PDF a partir do XML e grava `{chave}-danfe.pdf` ao lado do XML. O layout é simplificado e inclui o código de barras da chave.
+- Se só houver o resumo, gera um PDF com os dados do resumo (emitente, valor, situação e protocolo) e um aviso de que falta a manifestação.
+- Se não houver XML (modo sem certificado, chave não localizada etc.), gera uma ficha com os dados da chave e o resultado da consulta.
+
+Os PDFs que não são DANFE ficam em `%TEMP%\BaixadorXmlNFe\pdf` e levam a marca "SEM VALOR FISCAL". Eles abrem no leitor de PDF padrão do Windows. Nada é enviado para fora: o PDF é gerado no próprio computador.
+
+### 5. Exportar
 
 **Exportar relatório (.csv)** gera um arquivo com separador `;` e UTF-8 com BOM, que abre direto no Excel. A chave e os CNPJs saem como texto (`="..."`) para o Excel não convertê-los em notação científica.
 
@@ -104,11 +114,20 @@ src/
       ArmazenamentoXmlService.cs  nomes de arquivo e subpastas
       RelatorioCsvService.cs      CSV para o Excel
       LogService.cs               log diário
+      Danfe/                      leitura do XML, DANFE em PDF (PDFsharp) e código de barras Code 128
       Manifestacao/               interface preparada para a manifestação do destinatário
   BaixadorXmlNFe/                 Windows Forms (net8.0-windows): MainForm, ConfiguracoesForm
 tests/
   BaixadorXmlNFe.Tests/           xUnit: chave/DV, docZip, SOAP, lote, CSV, certificado, CNPJ
 ```
+
+A versão que depende do .NET instalado (bem menor) pode ser gerada com:
+
+```powershell
+dotnet publish src\BaixadorXmlNFe -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=false
+```
+
+Ela roda com o .NET Desktop Runtime 8 ou superior (por exemplo, o 9).
 
 ### Próximo passo previsto: manifestação do destinatário
 

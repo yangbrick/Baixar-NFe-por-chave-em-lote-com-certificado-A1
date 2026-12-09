@@ -5,6 +5,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using BaixadorXmlNFe.Core.Modelos;
 using BaixadorXmlNFe.Core.Servicos;
+using BaixadorXmlNFe.Core.Servicos.Danfe;
 
 namespace BaixadorXmlNFe.UI;
 
@@ -39,6 +40,7 @@ internal sealed class MainForm : Form
     private readonly Button _btnRetomar = new() { Text = "Retomar pendentes", AutoSize = true, Enabled = false };
     private readonly Button _btnAbrirPasta = new() { Text = "Abrir pasta dos XML", AutoSize = true };
     private readonly Button _btnPortal = new() { Text = "Consultar no portal", AutoSize = true };
+    private readonly Button _btnPdf = new() { Text = "Visualizar PDF", AutoSize = true };
     private readonly Button _btnExportar = new() { Text = "Exportar relatório (.csv)", AutoSize = true };
     private readonly Button _btnConfig = new() { Text = "⚙ Configurações", AutoSize = true };
 
@@ -92,13 +94,13 @@ internal sealed class MainForm : Form
         grupoModo.Controls.Add(fluxoModo);
 
         var barra = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, Margin = new Padding(0, 0, 0, 4) };
-        foreach (var b in new[] { _btnIniciar, _btnCancelar, _btnRetomar, _btnAbrirPasta, _btnPortal, _btnExportar, _btnConfig })
+        foreach (var b in new[] { _btnIniciar, _btnCancelar, _btnRetomar, _btnAbrirPasta, _btnPdf, _btnPortal, _btnExportar, _btnConfig })
         {
             b.Margin = new Padding(4, 14, 4, 4);
             b.Padding = new Padding(6, 2, 6, 2);
         }
         barra.Controls.Add(grupoModo);
-        barra.Controls.AddRange(new Control[] { _btnIniciar, _btnCancelar, _btnRetomar, _btnAbrirPasta, _btnPortal, _btnExportar, _btnConfig });
+        barra.Controls.AddRange(new Control[] { _btnIniciar, _btnCancelar, _btnRetomar, _btnAbrirPasta, _btnPdf, _btnPortal, _btnExportar, _btnConfig });
 
         // Entrada
         var barraEntrada = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = false };
@@ -209,6 +211,7 @@ internal sealed class MainForm : Form
         _btnCancelar.Click += (_, _) => Cancelar();
         _btnAbrirPasta.Click += (_, _) => AbrirPasta();
         _btnPortal.Click += (_, _) => ConsultarNoPortal();
+        _btnPdf.Click += (_, _) => VisualizarPdf();
         _btnExportar.Click += (_, _) => Exportar();
         _btnConfig.Click += (_, _) => AbrirConfiguracoes();
         _rbComCertificado.CheckedChanged += (_, _) => AtualizarModo();
@@ -224,7 +227,7 @@ internal sealed class MainForm : Form
         _gridResultados.CellFormatting += FormatarLinhaResultado;
         _gridResultados.CellDoubleClick += (_, e) =>
         {
-            if (e.RowIndex >= 0 && _rbSemCertificado.Checked) ConsultarNoPortal();
+            if (e.RowIndex >= 0) VisualizarPdf();
         };
         FormClosing += AoFechar;
     }
@@ -572,6 +575,41 @@ internal sealed class MainForm : Form
         {
             LogService.Registrar("Falha ao abrir o portal", ex);
             Erro("Não foi possível abrir o navegador:\n" + ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Dois cliques (ou "Visualizar PDF"): DANFE se houver XML completo, espelho do resumo, ou ficha da chave.
+    /// Funciona em qualquer modo, inclusive para notas baixadas em execuções anteriores.
+    /// </summary>
+    private void VisualizarPdf()
+    {
+        if (_gridResultados.CurrentRow?.DataBoundItem is not ItemConsulta item)
+        {
+            Aviso("Selecione uma linha na grade de resultados.");
+            return;
+        }
+        if (!item.Entrada.Valida)
+        {
+            Aviso("A chave selecionada é inválida; não há PDF para mostrar.");
+            return;
+        }
+
+        try
+        {
+            Cursor = Cursors.WaitCursor;
+            var pdf = new VisualizacaoPdfService(_cfg.PastaDestino).Gerar(item);
+            Process.Start(new ProcessStartInfo(pdf) { UseShellExecute = true });
+            DefinirStatus("PDF aberto: " + pdf);
+        }
+        catch (Exception ex)
+        {
+            LogService.Registrar($"{item.Chave}: falha ao gerar o PDF", ex);
+            Erro("Não foi possível gerar ou abrir o PDF:\n" + ex.Message);
+        }
+        finally
+        {
+            Cursor = Cursors.Default;
         }
     }
 
