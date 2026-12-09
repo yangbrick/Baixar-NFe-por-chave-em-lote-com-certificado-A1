@@ -84,8 +84,8 @@ internal sealed class MainForm : Form
         _painelAviso.Anchor = AnchorStyles.Left | AnchorStyles.Top;
         _painelAviso.Text =
             "⚠ Modo sem certificado: a SEFAZ não fornece o XML da NF-e sem certificado digital. " +
-            "A consulta pública do portal exige resolver um captcha para cada chave. Este modo apenas valida as chaves; " +
-            "em \"Consultar no portal\" a chave é copiada e o portal é aberto no navegador para você consultar manualmente.";
+            "Clique em \"Iniciar\": o programa valida as chaves e abre o portal no navegador uma chave por vez " +
+            "(a chave já vai copiada). Você cola, resolve o captcha e clica em \"Próxima chave\" na janelinha do programa.";
 
         // Barra de ações
         var grupoModo = new GroupBox { Text = "Modo", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(8, 4, 8, 4) };
@@ -227,8 +227,34 @@ internal sealed class MainForm : Form
         _gridResultados.CellFormatting += FormatarLinhaResultado;
         _gridResultados.CellDoubleClick += (_, e) =>
         {
-            if (e.RowIndex >= 0) VisualizarPdf();
+            if (e.RowIndex < 0) return;
+            if (_rbSemCertificado.Checked && _gridResultados.Rows[e.RowIndex].DataBoundItem is ItemConsulta item &&
+                item.Entrada.Valida && !new VisualizacaoPdfService(_cfg.PastaDestino).TemXml(item))
+                ConsultarNoPortal();
+            else
+                VisualizarPdf();
         };
+        _gridResultados.CellMouseDown += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Right && e.RowIndex >= 0)
+            {
+                _gridResultados.ClearSelection();
+                _gridResultados.CurrentCell = _gridResultados.Rows[e.RowIndex].Cells[Math.Max(0, e.ColumnIndex)];
+                _gridResultados.Rows[e.RowIndex].Selected = true;
+            }
+        };
+        var menu = new ContextMenuStrip();
+        menu.Items.Add("Visualizar PDF", null, (_, _) => VisualizarPdf());
+        menu.Items.Add("Consultar no portal", null, (_, _) => ConsultarNoPortal());
+        menu.Items.Add("Copiar chave", null, (_, _) =>
+        {
+            if (_gridResultados.CurrentRow?.DataBoundItem is ItemConsulta i)
+            {
+                try { Clipboard.SetText(i.Chave); DefinirStatus($"Chave {i.Chave} copiada."); }
+                catch (Exception ex) { LogService.Registrar("Falha ao copiar a chave", ex); }
+            }
+        });
+        _gridResultados.ContextMenuStrip = menu;
         FormClosing += AoFechar;
     }
 
@@ -346,18 +372,28 @@ internal sealed class MainForm : Form
 
         if (_rbSemCertificado.Checked)
         {
+            var pdf = new VisualizacaoPdfService(_cfg.PastaDestino);
             foreach (var item in _itens.Where(i => i.Entrada.Valida))
             {
                 item.Status = StatusConsulta.Validada;
-                item.Resultado = item.Entrada.Validacao.Aviso is { } aviso
-                    ? "Chave válida; " + aviso
-                    : "Chave válida: selecione e clique em \"Consultar no portal\"";
+                if (pdf.TemXml(item))
+                {
+                    item.Status = StatusConsulta.JaBaixado;
+                    item.Resultado = "XML já está na pasta: dê dois cliques para ver o PDF";
+                }
+                else
+                {
+                    item.Resultado = item.Entrada.Validacao.Aviso is { } aviso
+                        ? "Chave válida; " + aviso
+                        : "Chave válida: aguardando consulta no portal";
+                }
             }
             _itens.ResetBindings();
             var validas = _itens.Count(i => i.Entrada.Valida);
             _progresso.Value = 0;
             DefinirStatus($"Validação concluída: {validas} válida(s), {_itens.Count - validas} inválida(s).");
             AtualizarBotoes();
+            IniciarConsultaGuiada();
             return;
         }
 
@@ -557,25 +593,121 @@ internal sealed class MainForm : Form
             Aviso("A chave selecionada é inválida.");
             return;
         }
+        AbrirPortal(item);
+    }
 
+    /// <summary>Copia a chave e abre a consulta pública no navegador padrão. O captcha é resolvido pelo usuário.</summary>
+    private bool AbrirPortal(ItemConsulta item)
+    {
         if (!Uri.TryCreate(_cfg.UrlConsultaPortal, UriKind.Absolute, out var url) ||
             (url.Scheme != Uri.UriSchemeHttps && url.Scheme != Uri.UriSchemeHttp))
         {
             Erro("A URL da consulta pública nas Configurações é inválida.");
-            return;
+            return false;
         }
 
         try
         {
             Clipboard.SetText(item.Chave);
-            Process.Start(new ProcessStartInfo(url.ToString()) { UseShellExecute = true });
-            DefinirStatus($"Chave {item.Chave} copiada. Cole no portal (Ctrl+V) e resolva o captcha manualmente.");
+        }
+        catch (Exception ex)
+        {
+            LogService.Registrar("Falha ao copiar a chave", ex);
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(_cfg.UrlConsultaPortal.Trim()) { UseShellExecute = true });
+            LogService.Registrar($"{item.Chave}: portal aberto ({_cfg.UrlConsultaPortal}).");
+            DefinirStatus($"Chave {item.Chave} copiada. Cole no portal (Ctrl+V) e resolva o captcha.");
+            return true;
         }
         catch (Exception ex)
         {
             LogService.Registrar("Falha ao abrir o portal", ex);
-            Erro("Não foi possível abrir o navegador:\n" + ex.Message);
+            Erro("Não foi possível abrir o navegador com o portal:\n" + ex.Message +
+                 "\n\nEndereço: " + _cfg.UrlConsultaPortal + "\nA chave foi copiada; abra o endereço manualmente no navegador.");
+            return false;
         }
+    }
+
+    // ------------------------------------------------------------------ consulta guiada no portal
+
+    private ConsultaPortalForm? _janelaPortal;
+    private List<ItemConsulta> _filaPortal = new();
+    private int _posicaoPortal;
+
+    private void IniciarConsultaGuiada()
+    {
+        _janelaPortal?.Close();
+        _filaPortal = _itens.Where(i => i.Status == StatusConsulta.Validada && i.Entrada.Validacao.Chave is { EhNFe: true }).ToList();
+        if (_filaPortal.Count == 0)
+        {
+            Aviso("Nenhuma chave de NF-e para consultar no portal (as válidas já têm XML na pasta ou não são modelo 55).");
+            return;
+        }
+
+        var r = MessageBox.Show(this,
+            $"Vou abrir o portal da NF-e para {_filaPortal.Count} chave(s), uma de cada vez.\n\n" +
+            "Para cada chave: a chave é copiada, o portal abre no navegador, você cola (Ctrl+V), resolve o captcha e consulta. " +
+            "Depois clique em \"Próxima chave\" na janelinha do programa.\n\nO portal não fornece o XML sem certificado; ele só mostra os dados da nota.",
+            Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
+        if (r != DialogResult.OK) return;
+
+        _posicaoPortal = 0;
+        _janelaPortal = new ConsultaPortalForm();
+        _janelaPortal.ProximaSolicitada += (_, _) => AvancarPortal();
+        _janelaPortal.ReabrirSolicitado += (_, _) =>
+        {
+            if (_posicaoPortal < _filaPortal.Count) AbrirPortal(_filaPortal[_posicaoPortal]);
+        };
+        _janelaPortal.FormClosed += (_, _) =>
+        {
+            DefinirStatus($"Consulta no portal encerrada: {Math.Min(_posicaoPortal, _filaPortal.Count)} de {_filaPortal.Count} chave(s).");
+            _janelaPortal = null;
+        };
+        _janelaPortal.Show(this);
+        AbrirPortalAtual();
+    }
+
+    private void AbrirPortalAtual()
+    {
+        if (_janelaPortal is null || _posicaoPortal >= _filaPortal.Count) return;
+        var item = _filaPortal[_posicaoPortal];
+        _janelaPortal.Mostrar(_posicaoPortal + 1, _filaPortal.Count, item.Chave);
+        SelecionarLinha(item);
+        item.Resultado = "Aberta no portal: aguardando você consultar";
+        _itens.ResetItem(_itens.IndexOf(item));
+        _progresso.Maximum = _filaPortal.Count;
+        _progresso.Value = _posicaoPortal;
+        AbrirPortal(item);
+    }
+
+    private void AvancarPortal()
+    {
+        if (_posicaoPortal < _filaPortal.Count)
+        {
+            var atual = _filaPortal[_posicaoPortal];
+            atual.Resultado = "Consultada no portal";
+            _itens.ResetItem(_itens.IndexOf(atual));
+        }
+        _posicaoPortal++;
+        if (_posicaoPortal >= _filaPortal.Count)
+        {
+            _progresso.Value = _progresso.Maximum;
+            _janelaPortal?.Close();
+            return;
+        }
+        AbrirPortalAtual();
+    }
+
+    private void SelecionarLinha(ItemConsulta item)
+    {
+        var i = _itens.IndexOf(item);
+        if (i < 0 || i >= _gridResultados.RowCount) return;
+        _gridResultados.ClearSelection();
+        _gridResultados.CurrentCell = _gridResultados.Rows[i].Cells[0];
+        _gridResultados.Rows[i].Selected = true;
     }
 
     /// <summary>

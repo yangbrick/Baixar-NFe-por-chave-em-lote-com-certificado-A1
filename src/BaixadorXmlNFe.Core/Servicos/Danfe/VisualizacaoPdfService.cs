@@ -51,6 +51,11 @@ public sealed class VisualizacaoPdfService
         return GerarTemporario(NFeXmlReader.DaChave(chave, observacao), $"{chave.Chave}-chave");
     }
 
+    /// <summary>Indica se já existe o XML (completo ou resumo) desta chave na pasta de destino.</summary>
+    public bool TemXml(ItemConsulta item) =>
+        Localizar(item.Arquivo, item.Chave, "-procNFe.xml") is not null ||
+        Localizar(item.Arquivo, item.Chave, "-resumo.xml") is not null;
+
     private string GerarTemporario(DadosDanfe dados, string nome)
     {
         var destino = Path.Combine(_pastaTemporaria, nome + ".pdf");
