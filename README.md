@@ -50,7 +50,9 @@ As configurações ficam em `%AppData%\BaixadorXmlNFe\config.json` e os logs em 
 
 **Sem certificado (validar e consultar no portal)**
 - A SEFAZ não fornece o XML sem certificado. Este modo só valida e decompõe as chaves.
-- Ao clicar em **Iniciar**, o programa valida as chaves e começa a **consulta guiada**: para cada chave de NF-e, copia a chave, abre o portal no navegador e mostra uma janelinha "Chave X de N". Você cola a chave (Ctrl+V), resolve o captcha (ou faz o login, se o portal pedir) e clica em **Próxima chave**. O programa nunca interage com o captcha.
+- Ao clicar em **Iniciar**, o programa valida as chaves e abre o **portal da NF-e numa janela do próprio programa** (navegador Edge WebView2 embutido), uma chave por vez, com o campo da chave já preenchido. Você resolve o captcha (ou faz o login, se o portal pedir), consulta e clica em **Próxima chave**. O programa nunca interage com o captcha.
+- Essa janela é **somente para visualização**: downloads ficam bloqueados.
+- Se o WebView2 Runtime não estiver instalado, o portal abre no navegador padrão, com a chave copiada.
 - Chaves cujo XML já está na pasta de destino ficam marcadas e não entram na fila.
 - Fora da consulta guiada: **Consultar no portal**, o menu do botão direito ou dois cliques numa chave sem XML também abrem o portal com a chave copiada.
 

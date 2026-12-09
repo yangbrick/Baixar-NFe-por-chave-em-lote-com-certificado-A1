@@ -86,8 +86,8 @@ internal sealed class MainForm : Form
         _painelAviso.Anchor = AnchorStyles.Left | AnchorStyles.Top;
         _painelAviso.Text =
             "⚠ Modo sem certificado: a SEFAZ não fornece o XML da NF-e sem certificado digital. " +
-            "Clique em \"Iniciar\": o programa valida as chaves e abre o portal no navegador uma chave por vez " +
-            "(a chave já vai copiada). Você cola, resolve o captcha e clica em \"Próxima chave\" na janelinha do programa.";
+            "Clique em \"Iniciar\": o programa valida as chaves e abre o portal numa janela própria, uma chave por vez, " +
+            "já com a chave preenchida. Você resolve o captcha, consulta e clica em \"Próxima chave\". Somente visualização.";
 
         // Barra de ações
         var grupoModo = new GroupBox { Text = "Modo", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(8, 4, 8, 4) };
@@ -595,7 +595,34 @@ internal sealed class MainForm : Form
             Aviso("A chave selecionada é inválida.");
             return;
         }
-        AbrirPortal(item);
+        if (PortalNavegadorForm.RuntimeDisponivel())
+            AbrirNavegadorInterno(new List<ItemConsulta> { item });
+        else
+            AbrirPortal(item);
+    }
+
+    /// <summary>Abre o portal no navegador do próprio programa (somente visualização).</summary>
+    private void AbrirNavegadorInterno(List<ItemConsulta> fila)
+    {
+        if (!Uri.TryCreate(_cfg.UrlConsultaPortal, UriKind.Absolute, out var url) ||
+            (url.Scheme != Uri.UriSchemeHttps && url.Scheme != Uri.UriSchemeHttp))
+        {
+            Erro("A URL da consulta pública nas Configurações é inválida.");
+            return;
+        }
+
+        var consultadas = 0;
+        using var janela = new PortalNavegadorForm(_cfg.UrlConsultaPortal.Trim(), fila, item =>
+        {
+            consultadas++;
+            item.Resultado = "Consultada no portal";
+            var i = _itens.IndexOf(item);
+            if (i >= 0) _itens.ResetItem(i);
+        });
+        janela.ShowDialog(this);
+        DefinirStatus(fila.Count > 1
+            ? $"Consulta no portal encerrada: {consultadas} de {fila.Count} chave(s)."
+            : "Consulta no portal encerrada.");
     }
 
     /// <summary>Copia a chave e abre a consulta pública no navegador padrão. O captcha é resolvido pelo usuário.</summary>
@@ -646,6 +673,12 @@ internal sealed class MainForm : Form
         if (_filaPortal.Count == 0)
         {
             Aviso("Nenhuma chave de NF-e para consultar no portal (as válidas já têm XML na pasta ou não são modelo 55).");
+            return;
+        }
+
+        if (PortalNavegadorForm.RuntimeDisponivel())
+        {
+            AbrirNavegadorInterno(_filaPortal);
             return;
         }
 
