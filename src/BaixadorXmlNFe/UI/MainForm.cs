@@ -56,6 +56,8 @@ internal sealed class MainForm : Form
         _cfg = _configService.Carregar();
 
         Text = "Baixador de XML NF-e";
+
+        Icon = IconeApp.Obter() ?? Icon;
         Font = new Font("Segoe UI", 9F);
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(1280, 820);

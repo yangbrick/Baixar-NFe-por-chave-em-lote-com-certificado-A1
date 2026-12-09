@@ -12,6 +12,7 @@
     <AssemblyTitle>Baixador de XML NF-e</AssemblyTitle>
     <!-- Na versão que depende do .NET instalado, permite rodar com .NET 9 ou superior se o 8 não existir -->
     <RollForward>Major</RollForward>
+    <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
 
   <!-- Publicação: executável único, self-contained, win-x64 -->
@@ -20,6 +21,10 @@
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <DebugType>embedded</DebugType>
   </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="app.ico" LogicalName="BaixadorXmlNFe.app.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\BaixadorXmlNFe.Core\BaixadorXmlNFe.Core.csproj" />

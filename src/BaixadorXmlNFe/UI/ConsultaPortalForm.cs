@@ -25,6 +25,7 @@ internal sealed class ConsultaPortalForm : Form
     public ConsultaPortalForm()
     {
         Text = "Consulta no portal da NF-e";
+        Icon = IconeApp.Obter() ?? Icon;
         Font = new Font("Segoe UI", 9F);
         FormBorderStyle = FormBorderStyle.FixedToolWindow;
         StartPosition = FormStartPosition.Manual;

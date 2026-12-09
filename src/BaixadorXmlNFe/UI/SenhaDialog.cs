@@ -8,6 +8,7 @@ internal sealed class SenhaDialog : Form
     public SenhaDialog(string arquivo)
     {
         Text = "Senha do certificado";
+        Icon = IconeApp.Obter() ?? Icon;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
         MaximizeBox = MinimizeBox = false;

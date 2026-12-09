@@ -52,6 +52,8 @@ internal sealed class ConfiguracoesForm : Form
         _thumbprintSelecionado = atual.Thumbprint;
 
         Text = "Configurações";
+
+        Icon = IconeApp.Obter() ?? Icon;
         Font = new Font("Segoe UI", 9F);
         StartPosition = FormStartPosition.CenterParent;
         Size = new Size(860, 860);
